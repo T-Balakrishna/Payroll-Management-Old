@@ -132,7 +132,7 @@ const AdminDashboard = () => {
     if (!token || !companyId) return;
 
     setLoading(true);
-    
+
     // Build query params based on role
     const params = new URLSearchParams();
     if (role === "departmentAdmin" && departmentId) {
@@ -208,18 +208,18 @@ const AdminDashboard = () => {
       };
 
       const totalActiveEmployees = extractValue(activeEmployeesRes, 'count', 'total', 'activeCount') || 0;
-      
-      const departmentWiseActive = Array.isArray(extractValue(deptActiveRes)) 
-        ? extractValue(deptActiveRes) 
+
+      const departmentWiseActive = Array.isArray(extractValue(deptActiveRes))
+        ? extractValue(deptActiveRes)
         : [];
-      
+
       const departmentCount = extractValue(deptCountRes, 'count', 'total') || 0;
-      
+
       const designationWiseRaw = extractValue(desigRes);
-      const designationWise = Array.isArray(designationWiseRaw) 
-        ? designationWiseRaw 
+      const designationWise = Array.isArray(designationWiseRaw)
+        ? designationWiseRaw
         : [];
-      
+
       // Process monthly attendance
       let monthlyAttendanceRaw = extractValue(attendanceRes);
       monthlyAttendanceRaw = Array.isArray(monthlyAttendanceRaw) ? monthlyAttendanceRaw : [];
@@ -241,7 +241,7 @@ const AdminDashboard = () => {
         processedAttendance.push({ month, percentage: percentage.toFixed(2) });
       });
       const monthlyAttendanceFinal = processedAttendance.sort((a, b) => a.month.localeCompare(b.month));
-      
+
       const leaveData = leaveRes.status === 'fulfilled' ? leaveRes.value?.data : {};
       const leaveStats = {
         approved: leaveData?.approvedLeaves || leaveData?.approved || 0,
@@ -393,7 +393,7 @@ const AdminDashboard = () => {
       { id: 'designation', label: t('designationMaster'), icon: Award, color: 'text-pink-600' },
       { id: 'employeeGrade', label: t('employeeGradeMaster'), icon: Users, color: 'text-amber-600' },
       { id: 'employeeType', label: t('employeeTypeMaster'), icon: Users, color: 'text-cyan-600' },
-      { id: 'attendance', label: t('attendanceMaster'), icon: Activity, color: 'text-emerald-600'},
+      { id: 'attendance', label: t('attendanceMaster'), icon: Activity, color: 'text-emerald-600' },
       { id: 'holiday', label: t('holidayMaster'), icon: Calendar, color: 'text-yellow-600' },
       { id: 'leaveApproval', label: t('leaveApprovalMaster'), icon: CheckCircle, color: 'text-lime-600' },
       { id: 'leaveType', label: t('leaveTypeMaster'), icon: Clock, color: 'text-lime-600' },
@@ -401,7 +401,7 @@ const AdminDashboard = () => {
       { id: 'punches', label: t('punchDetails'), icon: Activity, color: 'text-indigo-600' },
       { id: 'religion', label: t('religionMaster'), icon: Building, color: 'text-amber-600' },
       { id: 'shift', label: t('shiftMaster'), icon: Activity, color: 'text-emerald-600' },
-      { id: 'shiftallocation', label: t('shiftAllocationMaster'), icon: Activity, color: 'text-emerald-600'},
+      { id: 'shiftallocation', label: t('shiftAllocationMaster'), icon: Activity, color: 'text-emerald-600' },
       { id: 'reportgenerator', label: t('reportGenerator'), icon: Settings, color: 'text-gray-600' },
     ];
 
@@ -412,7 +412,7 @@ const AdminDashboard = () => {
 
     // DepartmentAdmin hides company-wide masters
     if (role === "departmentAdmin") {
-      items = items.filter(item => 
+      items = items.filter(item =>
         !['company', 'bus', 'biometricDevice', 'holiday', 'shift', 'shiftallocation'].includes(item.id)
       );
       const userIndex = items.findIndex(item => item.id === 'users');
@@ -580,14 +580,26 @@ const AdminDashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform duration-200">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-blue-100 text-sm font-medium">{t('totalActiveEmployees')}</p>
-                <h3 className="text-3xl font-bold mt-2">{dashboardData.totalActiveEmployees}</h3>
+              <div className="flex-1">
+                <p className="text-blue-100 text-sm font-medium mb-4">{t('totalActiveEmployees')}</p>
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div>
+                    <p className="text-blue-100 text-xs uppercase tracking-wide">Male</p>
+                    <h3 className="text-2xl font-bold mt-1">{dashboardData.totalActiveEmployees.maleCount}</h3>
+                  </div>
+                  <div>
+                    <p className="text-blue-100 text-xs uppercase tracking-wide">Female</p>
+                    <h3 className="text-2xl font-bold mt-1">{dashboardData.totalActiveEmployees.femaleCount}</h3>
+                  </div>
+                  <div>
+                    <p className="text-blue-100 text-xs uppercase tracking-wide">Total</p>
+                    <h3 className="text-2xl font-bold mt-1">{dashboardData.totalActiveEmployees.totalCount}</h3>
+                  </div>
+                </div>
               </div>
-              <Users className="w-12 h-12 text-blue-200" />
+              <Users className="w-12 h-12 text-blue-200 ml-4 flex-shrink-0" />
             </div>
           </div>
-
           <div className="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform duration-200">
             <div className="flex items-center justify-between">
               <div>
@@ -772,7 +784,7 @@ const AdminDashboard = () => {
       refreshCompanies: fetchCompanies
     };
 
-    switch(activePage) {
+    switch (activePage) {
       case "dashboard": return renderDashboard();
       case "bus": return <BusMaster {...commonProps} />;
       case "biometricDevice": return <BiometricDeviceMaster {...commonProps} />;
@@ -802,7 +814,7 @@ const AdminDashboard = () => {
       {/* Sidebar */}
       <aside className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-gradient-to-b from-gray-900 to-gray-800 border-r border-gray-700 transition-all duration-300 shadow-2xl ${sidebarCollapsed ? 'w-20' : 'w-72'}`}>
         {/* Header */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-gray-700 bg-gray-800/50 backdrop-blur-sm">          
+        <div className="flex items-center justify-between h-16 px-4 border-b border-gray-700 bg-gray-800/50 backdrop-blur-sm">
           {!sidebarCollapsed && (
             <div className="flex items-center space-x-3">
               <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
@@ -811,7 +823,7 @@ const AdminDashboard = () => {
               <span className="font-bold text-xl text-white">{t('adminPanel')}</span>
             </div>
           )}
-          <button 
+          <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             className="p-2 rounded-lg hover:bg-gray-700 transition-colors duration-200 text-gray-300 hover:text-white"
           >
@@ -825,11 +837,10 @@ const AdminDashboard = () => {
             <button
               key={item.id}
               onClick={() => setActivePage(item.id)}
-              className={`flex items-center w-full px-4 py-3 mb-1 space-x-3 text-left transition-all duration-200 rounded-lg group ${
-                activePage === item.id 
-                  ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg transform scale-105' 
+              className={`flex items-center w-full px-4 py-3 mb-1 space-x-3 text-left transition-all duration-200 rounded-lg group ${activePage === item.id
+                  ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg transform scale-105'
                   : 'text-gray-300 hover:bg-gray-700/50 hover:text-white'
-              }`}
+                }`}
             >
               <item.icon className={`w-5 h-5 ${activePage === item.id ? 'text-white' : item.color}`} />
               {!sidebarCollapsed && (
@@ -839,7 +850,7 @@ const AdminDashboard = () => {
               )}
             </button>
           ))}
-          
+
           {/* Logout Section */}
           <div className="pt-4 mt-4 border-t border-gray-700">
             <button
@@ -865,11 +876,11 @@ const AdminDashboard = () => {
               <h1 className="text-2xl font-bold text-gray-800">{pageTitles[activePage]}</h1>
               <p className="text-sm text-gray-500 mt-1">{t('manage', { page: pageTitles[activePage].toLowerCase() })}</p>
             </div>
-            
+
             <div className="flex items-center space-x-4">
               {role === "Super Admin" && (
-                <select 
-                  value={companyId || ""} 
+                <select
+                  value={companyId || ""}
                   onChange={(e) => {
                     const selected = companies.find(c => c.companyId === parseInt(e.target.value));
                     setCompanyId(selected?.companyId || null);
@@ -883,7 +894,7 @@ const AdminDashboard = () => {
                   {companies.map(c => <option key={c.companyId} value={c.companyId}>{c.companyName}</option>)}
                 </select>
               )}
-              
+
               {(role === "Admin" || role === "departmentAdmin") && (
                 <div className="flex items-center space-x-2 bg-gradient-to-r from-blue-50 to-purple-50 px-4 py-2 rounded-lg border border-blue-200">
                   <Building className="w-5 h-5 text-blue-600" />
