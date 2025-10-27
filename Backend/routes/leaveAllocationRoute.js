@@ -7,7 +7,6 @@ const {
   updateLeaveAllocation,
   deleteLeaveAllocation,
   getLeaveBalanceSummary
-
 } = require("../controllers/leaveAllocationController");
 
 // CRUD

@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const seq = require('./config/db');
 const cron = require("node-cron");
 const path = require("path");
+// require('dotenv').config();
 const app = express();
 
 // ✅ Middlewares

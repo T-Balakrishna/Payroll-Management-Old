@@ -9,7 +9,7 @@ import {jwtDecode} from "jwt-decode";
 let token = sessionStorage.getItem("token");
 let decoded = token ? jwtDecode(token) : "";
 let userNumber = decoded.userNumber;
-let userRole = decoded.role;
+
 
 const TakeLeavePage = ({ empId, companyId, departmentId }) => {
   const [leaveTypes, setLeaveTypes] = useState([]);
