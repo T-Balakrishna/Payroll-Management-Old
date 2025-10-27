@@ -28,7 +28,7 @@ exports.createAttendance = async (req, res) => {
 // ✅ Get All Attendances (with filters)
 exports.getAllAttendances = async (req, res) => {
   try {
-    const { date, employeeNumber, startDate, endDate, companyId } = req.query;
+    const { date, employeeNumber, fromDate, toDate, departments, companyId } = req.query;
     const where = {};
 
     if (employeeNumber) {
@@ -43,13 +43,19 @@ exports.getAllAttendances = async (req, res) => {
       where.attendanceDate = date;
     }
 
-    if (startDate && endDate) {
-      where.attendanceDate = { [Op.between]: [startDate, endDate] };
+    if (fromDate && toDate) {
+      where.attendanceDate = { [Op.between]: [fromDate, toDate] };
+    }
+
+    let includeOptions = [{ model: Employee, as: 'employee' }];
+    if (departments) {
+      includeOptions[0].where = { departmentId: { [Op.in]: departments.split(',').map(d => parseInt(d.trim())) } };
+      includeOptions[0].required = true;
     }
 
     const attendances = await Attendance.findAll({
       where,
-      include: [{ model: Employee,as:'employee' }]
+      include: includeOptions
     });
 
     res.json(attendances);

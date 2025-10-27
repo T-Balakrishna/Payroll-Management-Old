@@ -32,7 +32,7 @@ exports.createEmployee = async (req, res) => {
   }
 };
 
-// ✅ Get all Employees with associations (referencePersonDetails removed as it's a string)
+// ✅ Get all Employees with associations (added biometricNumber and middleName)
 exports.getEmployees = async (req, res) => {
   try {
     const { companyId } = req.query;
@@ -45,9 +45,9 @@ exports.getEmployees = async (req, res) => {
     const employees = await Employee.findAll({
       where: whereClause,
       attributes: [
-        'employeeId', 'employeeNumber', 'firstName', 'lastName', 'employeeMail',
+        'employeeId', 'employeeNumber', 'firstName', 'lastName', 'middleName', 'employeeMail',  // Added middleName
         'salutation', 'gender', 'DOB', 'DOJ', 'departmentId', 'designationId',
-        'reportsTo', 'referencePerson', 'photo', 'status', 'companyId'
+        'reportsTo', 'referencePerson', 'photo', 'status', 'companyId', 'biometricNumber'  // Added biometricNumber
       ],
       include: [
         { model: Department, as: 'department', required: false },
@@ -70,7 +70,8 @@ exports.getEmployees = async (req, res) => {
     res.status(500).json({ error: "Failed to fetch employees", details: error.message });
   }
 };
-// ✅ Get Employee by ID (referencePersonDetails removed as it's a string) 
+
+// ✅ Get Employee by ID (added biometricNumber and middleName)
 exports.getEmployeeById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -79,6 +80,11 @@ exports.getEmployeeById = async (req, res) => {
     }
 
     const employee = await Employee.findByPk(id, {
+      attributes: [
+        'employeeId', 'employeeNumber', 'firstName', 'lastName', 'middleName', 'employeeMail',
+        'salutation', 'gender', 'DOB', 'DOJ', 'departmentId', 'designationId',
+        'reportsTo', 'referencePerson', 'photo', 'status', 'companyId', 'biometricNumber'  // Added these
+      ],
       include: [
         { model: Department, as: 'department', required: false },
         { model: Designation, as: 'designation', required: false },
@@ -270,7 +276,7 @@ exports.getEmployeeName = async (req, res) => {
   }
 };
 
-// GET /api/employees/full/:employeeNumber
+// GET /api/employees/full/:employeeNumber (added biometricNumber and middleName)
 exports.getEmployeeFullByNumber = async (req, res) => {
   try {
     const { employeeNumber } = req.params;
@@ -280,6 +286,11 @@ exports.getEmployeeFullByNumber = async (req, res) => {
 
     const employee = await Employee.findOne({
       where: { employeeNumber },
+      attributes: [
+        'employeeId', 'employeeNumber', 'firstName', 'lastName', 'middleName', 'employeeMail',
+        'salutation', 'gender', 'DOB', 'DOJ', 'departmentId', 'designationId',
+        'reportsTo', 'referencePerson', 'photo', 'status', 'companyId', 'biometricNumber'  // Added these
+      ],
       include: [
         { model: Department, as: "department", required: false },
         { model: Designation, as: "designation", required: false },
@@ -325,7 +336,7 @@ exports.uploadPhoto = async (req, res) => {
     }
 
     // Save correct path
-    employee.photo = `/uploads/${req.file.filename}`; // Changed from /Uploads/employees/
+    employee.photo = `/uploads/employees/${req.file.filename}`; // Fixed to match backend static route
     await employee.save();
 
     res.json({ message: "Photo uploaded successfully", employee });
@@ -376,16 +387,39 @@ exports.countEmployeesInCompany = async (req, res) => {
 exports.getActiveEmployeeCount = async (req, res) => {
   try {
     const { companyId } = req.params;
+
     if (!companyId) {
       return res.status(400).json({ error: "Company ID is required" });
     }
-    const count = await Employee.count({ where: { companyId, status: 'active' } });
-    res.json({ count });
+
+    // Count active male employees
+    const maleCount = await Employee.count({
+      where: { companyId, status: 'active', gender: 'male' }
+    });
+
+    // Count active female employees
+    const femaleCount = await Employee.count({
+      where: { companyId, status: 'active', gender: 'female' }
+    });
+
+    // Optionally, get total active employees
+    const totalCount = maleCount + femaleCount;
+
+    res.json({
+      maleCount,
+      femaleCount,
+      totalCount
+    });
+
   } catch (err) {
-      console.error("❌ Error in getActiveEmployeeCount:"); 
-      res.status(500).json({ error: "Failed to get active employee count", details: err.message });
-    }
-  };
+    console.error("❌ Error in getActiveEmployeeCount:", err);
+    res.status(500).json({
+      error: "Failed to get active employee count",
+      details: err.message
+    });
+  }
+};
+
 
 exports.getDepartmentWiseActive = async (req, res) => {
   try {

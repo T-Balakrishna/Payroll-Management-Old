@@ -97,10 +97,8 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
   const [data, setData] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [reportType, setReportType] = useState('all');
-  const [dateFilter, setDateFilter] = useState(new Date().toISOString().split('T')[0]);
-  const [monthFilter, setMonthFilter] = useState('1');
-  const [yearFilter, setYearFilter] = useState(new Date().getFullYear().toString());
+  const [fromDate, setFromDate] = useState(new Date().toISOString().split('T')[0]);
+  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
   const [departments, setDepartments] = useState([]);
   const [allEmployees, setAllEmployees] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -114,6 +112,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
   const [showDeptDropdown, setShowDeptDropdown] = useState(false);
   const [departmentsLoaded, setDepartmentsLoaded] = useState(false);
   const [employeesLoaded, setEmployeesLoaded] = useState(false);
+  const [mappingsLoaded, setMappingsLoaded] = useState(false);  // New state for mappings
   const [retryCount, setRetryCount] = useState(0);
   const dropdownRef = useRef(null);
   const dropdownContentRef = useRef(null);
@@ -154,6 +153,13 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     ],
   };
 
+  const getEmployeeName = (firstName, lastName) => {
+    if (!firstName && !lastName) return null;
+    if (!firstName) return lastName;
+    if (!lastName) return firstName;
+    return `${firstName} ${lastName}`;
+  };
+
   // Reset selections when company changes
   useEffect(() => {
     setSelectedDepartments([]);
@@ -162,13 +168,12 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     setData([]);
     setError(null);
     setEmployeeSearch('');
-    setReportType('all');
-    setDateFilter(new Date().toISOString().split('T')[0]);
-    setMonthFilter('1');
-    setYearFilter(new Date().getFullYear().toString());
+    setFromDate(new Date().toISOString().split('T')[0]);
+    setToDate(new Date().toISOString().split('T')[0]);
     setShowDeptDropdown(false);
     setDepartmentsLoaded(false);
     setEmployeesLoaded(false);
+    setMappingsLoaded(false);  // Reset mappings
     setRetryCount(0);
     setNumberToName({});
     setNameToNumber({});
@@ -177,10 +182,10 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
   }, [selectedCompanyId]);
 
   useEffect(() => {
-          token = sessionStorage.getItem("token");
-          decoded = token ? jwtDecode(token) : "";
-          userNumber = decoded?.userNumber;
-    }, []);
+    token = sessionStorage.getItem("token");
+    decoded = token ? jwtDecode(token) : "";
+    userNumber = decoded?.userNumber;
+  }, []);
 
   // Fetch data only when selectedCompanyId is present
   useEffect(() => {
@@ -197,38 +202,15 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       filtered = allEmployees.filter(emp =>
         selectedDepartments.includes(Number(emp.departmentId))
       );
-      showToast(`Filtered to ${filtered.length} employees from selected departments`, 'info');
-    } else if (allEmployees.length > 0) {
-      showToast(`Showing all ${allEmployees.length} employees`, 'info');
     }
     setEmployees(filtered);
   }, [allEmployees, selectedDepartments]);
 
   useEffect(() => {
-    if (allEmployees.length > 0) {
+    if (allEmployees.length > 0 && mappingsLoaded) {  // Wait for both
       setEmployeesLoaded(true);
     }
-  }, [allEmployees]);
-
-      async function getEmployeeData(biometricNumber) {
-      try {
-        const res = await axios.get(`/api/employees/by-biometric/${biometricNumber}`);
-        console.log({empDept:res.departmentId,empNum:res.employeeNumber});
-        return res.json({empDept:res.departmentId,empNum:res.employeeNumber}); // { employeeNumber, departmentId }
-      } catch (err) {
-        console.error(err);
-        return null;
-      }
-    }
-
-    // Example usage in a React component
-    useEffect(() => {
-      const fetchData = async () => {
-        const empData = await getEmployeeData(punch.biometricNumber);
-        console.log(empData); // { employeeNumber: "...", departmentId: ... }
-      };
-      fetchData();
-    }, []);
+  }, [allEmployees, mappingsLoaded]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -256,7 +238,6 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       data = data.map(dept => ({ ...dept, departmentId: Number(dept.departmentId) }));
       setDepartments(data);
       setDepartmentsLoaded(true);
-      showToast('Departments loaded successfully', 'success');
     } catch (error) {
       console.error('Error fetching departments:', error);
       const errorMessage = `Failed to load departments: ${error.message}`;
@@ -266,12 +247,11 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     }
   };
 
-  
-
   const fetchAllEmployees = async (retry = false) => {
     if (!selectedCompanyId) return;
     try {
       setEmployeesLoaded(false);
+      setMappingsLoaded(false);  // Reset mappings during fetch
       let empUrl = "http://localhost:5000/api/employees";
       empUrl += `?companyId=${selectedCompanyId}`;
       const response = await axios.get(empUrl, headers);
@@ -280,7 +260,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       }
       const processedEmployees = response.data.map(emp => ({
         ...emp,
-        employeeName: `${emp.firstName || ''} ${emp.lastName || ''}`.trim()
+        employeeName: getEmployeeName(emp.firstName, emp.lastName)
       }));
       setAllEmployees(processedEmployees);
       
@@ -289,50 +269,63 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       const nameToNum = {};
       const numToDept = {};
       const bioToEmp = {};
+      let unmappedCount = 0; // For debugging
       
       processedEmployees.forEach(emp => {
-        if (emp.employeeNumber && emp.employeeName) {
-          numToName[emp.employeeNumber] = emp.employeeName;
-          nameToNum[emp.employeeName] = emp.employeeNumber;
+        if (emp.employeeNumber) {
+          // Always add to mappings; fallback if name is null
+          const displayName = emp.employeeName !== null ? emp.employeeName : emp.employeeNumber; // Fallback to number
+          numToName[emp.employeeNumber] = displayName;
+          if (emp.employeeName !== null) {
+            nameToNum[emp.employeeName] = emp.employeeNumber;
+          }
           numToDept[emp.employeeNumber] = Number(emp.departmentId);
         }
-        // Create biometric to employee mapping for punches
+        // Create biometric to employee mapping for punches (unchanged)
         if (emp.biometricNumber) {
           bioToEmp[emp.biometricNumber] = {
             employeeNumber: emp.employeeNumber,
-            employeeName: emp.employeeName,
+            employeeName: emp.employeeName, // Keep original (null ok)
             departmentId: Number(emp.departmentId)
           };
         }
+        if (emp.employeeNumber && emp.employeeName === null) unmappedCount++;
       });
       
       setNumberToName(numToName);
       setNameToNumber(nameToNum);
       setNumberToDepartment(numToDept);
       setBiometricToEmployee(bioToEmp);
+      setMappingsLoaded(true);  // Set after successful mapping
       setRetryCount(0);
+      
+      if (unmappedCount > 0) {
+        console.warn(`Warning: ${unmappedCount} employees have null names; using employeeNumber as fallback in mappings.`);
+      }
+      
+      // Log biometric mapping stats for debugging
+      console.log('Biometric mappings created:', Object.keys(bioToEmp).length, 'biometrics mapped to', Object.keys(numToName).length, 'employees');
       
       console.log('Employee Mappings:', { 
         numToName, 
         nameToNum, 
         numToDept, 
         bioToEmp,
-        employees: processedEmployees 
+        employees: processedEmployees,
+        unmappedCount
       });
-      
-      showToast('Employees loaded successfully', 'success');
     } catch (error) {
       console.error('Error fetching employees:', error);
       const errorMessage = `Failed to load employees: ${error.message}`;
       setError(errorMessage);
       showToast(errorMessage, 'error');
       setEmployeesLoaded(false);
+      setMappingsLoaded(false);  // Ensure mappings stay false on error
       
       if (error.response?.status === 500 && retryCount < 3) {
         setTimeout(() => {
           setRetryCount(prev => prev + 1);
           fetchAllEmployees(true);
-          showToast(`Retrying employees fetch (${retryCount + 1}/3)...`, 'warning');
         }, 2000);
       }
     }
@@ -340,6 +333,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
 
   const handleRetryEmployees = () => {
     setRetryCount(0);
+    setMappingsLoaded(false);  // Reset mappings
     fetchAllEmployees();
   };
 
@@ -351,12 +345,8 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     setSelectedDepartments([]);
     setSelectedEmployees([]);
     setEmployeeSearch('');
-    const initialReportType = model === 'punches' ? 'monthly' : (model === 'leaves' ? 'monthly' : 'all');
-    setReportType(initialReportType);
-    setDateFilter(new Date().toISOString().split('T')[0]);
-    setMonthFilter('1');
-    setYearFilter(new Date().getFullYear().toString());
-    showToast(`Selected ${model} model`, 'info');
+    setFromDate(new Date().toISOString().split('T')[0]);
+    setToDate(new Date().toISOString().split('T')[0]);
   };
 
   const handleFieldToggle = (fieldName) => {
@@ -372,22 +362,18 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     const defaults = ['employeeName', 'employeeNumber'];
     if (selectedFields.length === modelFields[selectedModel]?.length) {
       setSelectedFields(defaults);
-      showToast('Non-default fields deselected', 'info');
     } else {
       const allNonDefaults = modelFields[selectedModel].filter(field => !defaults.includes(field.name)).map(field => field.name);
       setSelectedFields([...defaults, ...allNonDefaults]);
-      showToast('All fields selected', 'success');
     }
   };
 
   const handleSelectAllDepartments = () => {
     if (selectedDepartments.length === departments.length) {
       setSelectedDepartments([]);
-      showToast('All departments deselected', 'info');
     } else {
       const deptIds = departments.map(dept => Number(dept.departmentId));
       setSelectedDepartments(deptIds);
-      showToast('All departments selected', 'success');
     }
     setShowDeptDropdown(false);
   };
@@ -398,8 +384,6 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       const newSelected = prev.includes(numId)
         ? prev.filter(d => d !== numId)
         : [...prev, numId];
-      const deptName = departments.find(d => Number(d.departmentId) === numId)?.departmentName || 'Unknown';
-      showToast(`${deptName} ${newSelected.includes(numId) ? 'selected' : 'deselected'}`, 'info');
       return newSelected;
     });
   };
@@ -409,18 +393,14 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     const isAllSelected = filteredEmployeeNumbers.every(id => selectedEmployees.includes(id));
     if (isAllSelected) {
       setSelectedEmployees(prev => prev.filter(id => !filteredEmployeeNumbers.includes(id)));
-      showToast('All visible employees deselected', 'info');
     } else {
       setSelectedEmployees(prev => [...new Set([...prev, ...filteredEmployeeNumbers])]);
-      showToast('All visible employees selected', 'success');
     }
   };
 
   const handleToggleEmployee = (id) => {
     setSelectedEmployees(prev => {
       const newSelected = prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id];
-      const empName = employees.find(e => e.employeeNumber === id)?.employeeName || id;
-      showToast(`${empName} ${newSelected.includes(id) ? 'selected' : 'deselected'}`, 'info');
       return newSelected;
     });
   };
@@ -430,15 +410,14 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
   };
 
   const filteredEmployees = employees.filter(emp =>
-    emp.employeeName.toLowerCase().includes(employeeSearch.toLowerCase()) ||
-    emp.employeeNumber.toLowerCase().includes(employeeSearch.toLowerCase())
+    emp.employeeName?.toLowerCase().includes(employeeSearch.toLowerCase()) ||
+    emp.employeeNumber?.toLowerCase().includes(employeeSearch.toLowerCase())
   );
 
   const loadPreview = async () => {
     if (!selectedModel || selectedFields.length === 0) {
       const errorMessage = 'Please select a model and at least one field.';
       setError(errorMessage);
-      showToast(errorMessage, 'warning');
       Swal.fire({
         title: 'Validation Error',
         text: errorMessage,
@@ -449,10 +428,10 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       return;
     }
 
-    if (Object.keys(numberToName).length === 0) {
-      const errorMessage = 'Employee name mappings not loaded. Please try again or check backend.';
+    // FIXED: Check mappingsLoaded instead of just employeesLoaded
+    if (!mappingsLoaded) {
+      const errorMessage = 'Employee mappings (including biometrics) not loaded. Please wait or retry.';
       setError(errorMessage);
-      showToast(errorMessage, 'error');
       Swal.fire({
         title: 'Error',
         text: errorMessage,
@@ -466,11 +445,14 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     setLoading(true);
     setError(null);
     setData([]);
-    showToast('Loading preview...', 'info');
 
     try {
       const endpoint = `http://localhost:5000/api/${selectedModel}`;
-      let params = { companyId: selectedCompanyId };
+      let params = { 
+        companyId: selectedCompanyId,
+        startDate: fromDate,
+        endDate: toDate
+      };
 
       // Determine target employee numbers based on selections
       let targetEmpNums = [];
@@ -487,45 +469,6 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
         params.employeeNumber = targetEmpNums;
       }
 
-      // Model-specific time filters
-      if (selectedModel === 'attendance' || selectedModel === 'punches') {
-        if (reportType === 'daily') {
-          params.date = dateFilter;
-        } else if (reportType === 'monthly') {
-          params.startDate = `${yearFilter}-${monthFilter.padStart(2, '0')}-01`;
-          params.endDate = new Date(yearFilter, monthFilter, 0).toISOString().split('T')[0];
-        } else if (reportType === 'yearly') {
-          params.startDate = `${yearFilter}-01-01`;
-          params.endDate = `${yearFilter}-12-31`;
-        }
-      } else if (selectedModel === 'leaves') {
-        if (reportType === 'daily') {
-          params.startDate = dateFilter;
-          params.endDate = dateFilter;
-        } else if (reportType === 'monthly') {
-          params.month = monthFilter;
-          params.year = yearFilter;
-        } else if (reportType === 'yearly') {
-          params.year = yearFilter;
-        }
-      }
-
-      // Validation for punches
-      if (selectedModel === 'punches' && !params.date && !params.startDate && !params.endDate) {
-        const errorMessage = 'Please select a date range (daily/monthly/yearly) for punches - "All Time" fetches too much data.';
-        setError(errorMessage);
-        showToast(errorMessage, 'warning');
-        Swal.fire({
-          title: 'Validation Error',
-          text: errorMessage,
-          icon: 'warning',
-          confirmButtonText: 'OK',
-          confirmButtonColor: '#3085d6',
-        });
-        setLoading(false);
-        return;
-      }
-
       console.log('Fetching data with params:', params);
 
       let retryAttempts = 0;
@@ -538,13 +481,11 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
           response = await axios.get(endpoint, {
             params,
             ...headers,
-            // timeout: 30000
           });
           break;
         } catch (fetchError) {
           if (fetchError.code === 'ECONNABORTED' || (fetchError.response?.status === 500 && retryAttempts < maxRetries)) {
             retryAttempts++;
-            showToast(`Retry ${retryAttempts}/${maxRetries + 1} for slow query...`, 'warning');
             await new Promise(resolve => setTimeout(resolve, 2000 * retryAttempts));
           } else {
             throw fetchError;
@@ -569,15 +510,13 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
 
       if (selectedModel === 'punches' && fetchedData.length > 10000) {
         fetchedData = fetchedData.slice(0, 10000);
-        showToast('Capped at 10k records for preview - use filters for more.', 'warning');
       }
 
       if (fetchedData.length === 0) {
-        const errorMessage = `No ${selectedModel} data found for the selected filters.`;
+        const errorMessage = `No ${selectedModel} data found for the selected date range.`;
         setError(errorMessage);
         setData([]);
         setLoading(false);
-        showToast(errorMessage, 'warning');
         Swal.fire({
           title: 'No Data Found',
           text: errorMessage,
@@ -602,26 +541,28 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
             }
             return {
               ...punch,
-              employeeName: empData.employeeName,
+              employeeName: empData.employeeName ?? punch.biometricNumber, // Fallback for null
               employeeNumber: empData.employeeNumber,
               departmentId: empData.departmentId
             };
           })
           .filter(punch => {
-            if (!punch) return false;
-            
-            // const empDept = punch.biometricNumber;
-            // const empNum = punch.biom;
-            const {empDept,empNum} = getEmployeeData(punch.biometricNumber);
+            if (!punch) {
+              console.warn(`Filtered out punch due to no employee mapping for biometric: ${punch?.biometricNumber}`);  // New log
+              return false;
+            }
             
             // Filter by selected departments
-            const inDepts = selectedDepartments.length === 0 || selectedDepartments.includes(empDept);
+            const inDepts = selectedDepartments.length === 0 || selectedDepartments.includes(punch.departmentId);
             // Filter by selected employees
-            const inEmps = selectedEmployees.length === 0 || selectedEmployees.includes(empNum);
+            const inEmps = selectedEmployees.length === 0 || selectedEmployees.includes(punch.employeeNumber);
             
             return inDepts && inEmps;
           });
-          console.log(filteredData)
+          if (filteredData.length < fetchedData.length) {
+            console.warn(`Filtered ${fetchedData.length - filteredData.length} punches due to missing mappings`);
+          }
+          console.log('Filtered punches:', filteredData.length);
       } else {
         // For other models (attendance, leaves)
         filteredData = fetchedData.filter(item => {
@@ -630,10 +571,16 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
           const inDepts = selectedDepartments.length === 0 || selectedDepartments.includes(empDept);
           const inEmps = selectedEmployees.length === 0 || selectedEmployees.includes(empNum);
           return inDepts && inEmps;
-        }).map(record => ({
-          ...record,
-          employeeName: numberToName[record.employeeNumber] || '',
-        }));
+        }).map(record => {
+          const mappedName = numberToName[record.employeeNumber] ?? record.employeeNumber; // Fallback if missing
+          if (!numberToName[record.employeeNumber]) {
+            console.warn(`No name mapping for employeeNumber: ${record.employeeNumber}; using number`);
+          }
+          return {
+            ...record,
+            employeeName: mappedName || record.employeeNumber,  // Double fallback
+          };
+        });
       }
 
       setData(filteredData);
@@ -672,7 +619,6 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     if (!Array.isArray(data) || data.length === 0) {
       const errorMessage = 'No data available to export. Please load preview first.';
       setError(errorMessage);
-      showToast(errorMessage, 'warning');
       Swal.fire({
         title: 'Validation Error',
         text: errorMessage,
@@ -686,7 +632,6 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     if (selectedFields.length === 0) {
       const errorMessage = 'No fields selected for export.';
       setError(errorMessage);
-      showToast(errorMessage, 'warning');
       Swal.fire({
         title: 'Validation Error',
         text: errorMessage,
@@ -720,13 +665,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
       XLSX.utils.book_append_sheet(wb, ws, 'Report');
 
       const now = new Date().toISOString().split('T')[0];
-      let filename = `${selectedModel}_report_${now}`;
-      if (reportType !== 'all') {
-        filename += `_${reportType}`;
-        if (reportType === 'daily') filename += `_${dateFilter}`;
-        else if (reportType === 'monthly') filename += `_${monthFilter}-${yearFilter}`;
-        else if (reportType === 'yearly') filename += `_${yearFilter}`;
-      }
+      let filename = `${selectedModel}_report_${fromDate}_to_${toDate}_${now}`;
       if (selectedDepartments.length > 0) filename += '_depts';
       if (selectedEmployees.length > 0) filename += '_emps';
       filename += '.xlsx';
@@ -755,21 +694,12 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
     }
   };
 
-  const handleReportTypeChange = (type) => {
-    setReportType(type);
-    showToast(`Report type changed to ${type}`, 'info');
+  const handleFromDateChange = (e) => {
+    setFromDate(e.target.value);
   };
 
-  const handleDateChange = (e) => {
-    setDateFilter(e.target.value);
-  };
-
-  const handleMonthChange = (e) => {
-    setMonthFilter(e.target.value);
-  };
-
-  const handleYearChange = (e) => {
-    setYearFilter(e.target.value);
+  const handleToDateChange = (e) => {
+    setToDate(e.target.value);
   };
 
   return (
@@ -859,76 +789,26 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
               
               {/* Date Filters */}
               <div className="mb-6 p-4 bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg">
-                <h3 className="font-semibold text-gray-800 mb-3">Time Period</h3>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <h3 className="font-semibold text-gray-800 mb-3">Date Range</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Report Type</label>
-                    <select
-                      value={reportType}
-                      onChange={(e) => handleReportTypeChange(e.target.value)}
+                    <label className="block text-sm font-medium text-gray-700 mb-2">From Date</label>
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={handleFromDateChange}
                       className="w-full p-2.5 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
-                    >
-                      {selectedModel !== 'punches' && <option value="all">All Time</option>}
-                      <option value="daily">📅 Daily</option>
-                      <option value="monthly">📊 Monthly</option>
-                      <option value="yearly">📈 Yearly</option>
-                    </select>
+                    />
                   </div>
-                  {reportType === 'daily' && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
-                      <input
-                        type="date"
-                        value={dateFilter}
-                        onChange={handleDateChange}
-                        className="w-full p-2.5 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
-                      />
-                    </div>
-                  )}
-                  {reportType === 'monthly' && (
-                    <>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Month</label>
-                        <select
-                          value={monthFilter}
-                          onChange={handleMonthChange}
-                          className="w-full p-2.5 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
-                        >
-                          {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((month, i) => (
-                            <option key={i + 1} value={(i + 1).toString()}>{month}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Year</label>
-                        <select
-                          value={yearFilter}
-                          onChange={handleYearChange}
-                          className="w-full p-2.5 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
-                        >
-                          {Array.from({ length: 10 }, (_, i) => {
-                            const year = new Date().getFullYear() - i;
-                            return <option key={year} value={year.toString()}>{year}</option>;
-                          })}
-                        </select>
-                      </div>
-                    </>
-                  )}
-                  {reportType === 'yearly' && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Year</label>
-                      <select
-                        value={yearFilter}
-                        onChange={handleYearChange}
-                        className="w-full p-2.5 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
-                      >
-                        {Array.from({ length: 10 }, (_, i) => {
-                          const year = new Date().getFullYear() - i;
-                          return <option key={year} value={year.toString()}>{year}</option>;
-                        })}
-                      </select>
-                    </div>
-                  )}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">To Date</label>
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={handleToDateChange}
+                      className="w-full p-2.5 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1008,7 +888,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
                             className="mr-3 w-4 h-4 text-green-600"
                           />
                           <div className="flex-1">
-                            <div className="font-medium text-gray-800">{emp.employeeName}</div>
+                            <div className="font-medium text-gray-800">{emp.employeeName ?? emp.employeeNumber ?? 'null'}</div> {/* Fallback */}
                             <div className="text-xs text-gray-500">ID: {emp.employeeNumber}</div>
                           </div>
                         </label>
@@ -1038,7 +918,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
               <div className="flex flex-wrap gap-4">
                 <button
                   onClick={loadPreview}
-                  disabled={loading || !employeesLoaded}
+                  disabled={loading || !mappingsLoaded}  // Use mappingsLoaded
                   className="flex-1 min-w-[200px] px-8 py-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 disabled:from-gray-300 disabled:to-gray-400 disabled:cursor-not-allowed font-semibold text-lg shadow-lg transform hover:scale-105 transition-all flex items-center justify-center"
                 >
                   {loading ? (
@@ -1046,10 +926,10 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
                       <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
                       Loading...
                     </>
-                  ) : !employeesLoaded ? (
+                  ) : !mappingsLoaded ? (
                     <>
                       <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                      Employees Loading...
+                      Mappings Loading...
                     </>
                   ) : (
                     <>
@@ -1071,7 +951,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
                   </svg>
                   Generate Excel Report
                 </button>
-                {!employeesLoaded && (
+                {!mappingsLoaded && (
                   <button
                     onClick={handleRetryEmployees}
                     className="px-6 py-4 bg-gradient-to-r from-yellow-500 to-yellow-600 text-white rounded-lg hover:from-yellow-600 hover:to-yellow-700 font-semibold shadow-lg transform hover:scale-105 transition-all flex items-center"
@@ -1079,7 +959,7 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
                     <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
-                    Retry Load Employees
+                    Retry Load Mappings
                   </button>
                 )}
               </div>
@@ -1118,9 +998,12 @@ const ReportGenerator = ({ userRole, selectedCompanyId, selectedCompanyName }) =
                         <tr key={index} className="hover:bg-gray-50 transition-colors">
                           {selectedFields.map(fieldName => {
                             let value = record[fieldName];
+                            const displayValue = fieldName === 'employeeName' && value === null 
+                              ? <span className="text-orange-600">No Name (ID: {record.employeeNumber})</span>  // Better UX for nulls
+                              : value || <span className="text-gray-400">—</span>;
                             return (
                               <td key={fieldName} className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                {value || <span className="text-gray-400">—</span>}
+                                {displayValue}
                               </td>
                             );
                           })}
