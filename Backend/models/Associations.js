@@ -1,3 +1,4 @@
+// defineAssociations.js
 const defineAssociations = (models) => {
   const { 
     Attendance, 
@@ -20,7 +21,10 @@ const defineAssociations = (models) => {
     Punch, 
     User,
     Permission,
-    ResetToken // Add ResetToken
+    ResetToken,
+    Formula,
+    LeavePolicy,
+    SalaryComponent
   } = models;
 
   /** ================= BELONGS TO (Many → One) ================= **/
@@ -85,6 +89,21 @@ const defineAssociations = (models) => {
   // ResetToken
   ResetToken.belongsTo(User, { foreignKey: 'userId', targetKey: 'userId', as: 'user', onDelete: 'CASCADE' });
 
+  // New models: Formula, SalaryComponent, LeavePolicy
+  Formula.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company', onDelete: 'CASCADE' });
+  Formula.belongsTo(SalaryComponent, { foreignKey: 'targetComponentId', targetKey: 'id', as: 'targetComponent', onDelete: 'SET NULL' });
+
+  SalaryComponent.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company', onDelete: 'CASCADE' });
+
+  LeavePolicy.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company', onDelete: 'CASCADE' });
+  // employmentTypeId references your employment_types table; map it to EmployeeType model if that model represents employment types
+ LeavePolicy.belongsTo(EmployeeType, {
+  foreignKey: 'employmentTypeId',
+  as: 'employmentType',
+  onDelete: 'SET NULL'
+});
+
+
   /** ================= HAS MANY (One → Many) ================= **/
 
   // Company
@@ -100,6 +119,11 @@ const defineAssociations = (models) => {
   Company.hasMany(Punch, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'punches' });
   Company.hasMany(User, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'users' });
   Company.hasMany(Permission, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'permissions' });
+
+  // New company relations
+  Company.hasMany(Formula, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'formulas' });
+  Company.hasMany(SalaryComponent, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'salaryComponents' });
+  Company.hasMany(LeavePolicy, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'leavePolicies' });
 
   // Department
   Department.hasMany(Employee, { foreignKey: 'departmentId', sourceKey: 'departmentId', as: 'employees' });
@@ -139,6 +163,9 @@ const defineAssociations = (models) => {
 
   // BiometricDevice
   BiometricDevice.hasMany(Punch, { foreignKey: 'deviceIp', sourceKey: 'deviceIp', as: 'punches' });
+
+  // SalaryComponent → Formula
+  SalaryComponent.hasMany(Formula, { foreignKey: 'targetComponentId', sourceKey: 'id', as: 'formulas' });
 
   // Permission
   Permission.belongsTo(Employee, { foreignKey: 'employeeNumber', targetKey: 'employeeNumber', as: 'employee' });

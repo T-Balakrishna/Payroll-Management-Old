@@ -52,6 +52,11 @@ import AddUser from './AddUser.jsx';
 import ShiftAllocationMaster from './ShiftAllocationMaster.jsx';
 import AttendanceMaster from './AttendanceMaster.jsx';
 import ReportGenerator from './ReportGenerator.jsx';
+import BulkUploadModal from './BulkUploadModal.jsx';
+import FormulaBuilder from './FormulaBuilder.jsx';
+import LeavePolicyManagement from './LeavePolicyManagement.jsx';
+import SalaryComponentManagement from './SalaryComponentManagement.jsx';
+
 
 // Icons
 import {
@@ -403,6 +408,9 @@ const AdminDashboard = () => {
       { id: 'shift', label: t('shiftMaster'), icon: Activity, color: 'text-emerald-600' },
       { id: 'shiftallocation', label: t('shiftAllocationMaster'), icon: Activity, color: 'text-emerald-600'},
       { id: 'reportgenerator', label: t('reportGenerator'), icon: Settings, color: 'text-gray-600' },
+      { id: 'bulkuploadmodal', label: t('bulkUploadModal'), icon: Settings, color: 'text-blue-600' },
+      { id: 'leavepolicymanagement', label: t('leavePolicyManagement'), icon: Settings, color: 'text-blue-600' },
+      { id: 'formulabuilder', label: t('formulaBuilder'), icon: Settings, color: 'text-blue-600' },
     ];
 
     // Super Admin sees Company Master
@@ -451,7 +459,11 @@ const AdminDashboard = () => {
     shift: t('shiftMaster'),
     shiftallocation: t('shiftAllocationMaster'),
     attendance: t('attendanceMaster'),
-    reportgenerator: t('reportGenerator')
+    reportgenerator: t('reportGenerator'),
+    bulkuploadmodal: t('bulkUploadModal'),
+    formulabuilder: t('formulaBuilder'),
+    leavepolicymanagement: t('LeavePolicyManagement'),
+    
   };
 
   const renderDashboard = () => {
@@ -793,6 +805,10 @@ const AdminDashboard = () => {
       case "users": return <AddUser {...commonProps} />;
       case "attendance": return <AttendanceMaster {...commonProps} />;
       case "reportgenerator": return <ReportGenerator {...commonProps} />;
+      case "bulkuploadmodal": return <BulkUploadModal {...commonProps} />;
+      case "formulabuilder": return <FormulaBuilder {...commonProps} />;
+      case "leavepolicymanagement": return <LeavePolicyManagement {...commonProps} />;
+      
       default: return renderDashboard();
     }
   };

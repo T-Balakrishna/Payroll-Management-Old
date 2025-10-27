@@ -93,7 +93,7 @@ const startServer = async () => {
     });
 
     // // 🕛 Hourly biometric fetch (uncomment if needed)
-    // cron.schedule("* * * * *", async () => {
+    // cron.schedule("* * * * *", async () => { 
     //   try {
     //     console.log("🕛 Running hourly biometric fetch...");
     //     await fetchBiometrics();
