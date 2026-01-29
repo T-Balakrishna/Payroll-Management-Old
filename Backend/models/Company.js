@@ -12,6 +12,6 @@ const Company = seq.define('Company', {
 }, {
   tableName: 'Company',
   timestamps: true
-});
+}); 
 
 module.exports = Company;

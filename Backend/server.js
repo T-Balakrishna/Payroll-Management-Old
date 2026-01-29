@@ -43,7 +43,9 @@ const religionRoute = require('./routes/religionRoute');
 const shiftRoute = require('./routes/shiftRoute');
 const userRoute = require('./routes/userRoute');  
 const authRoute = require('./routes/authRoute');  
-const shiftAllocationRoutes = require("./routes/shiftAllocationRoutes");
+const salaryComponentRoute = require('./routes/salaryComponentRoute');
+const salaryGenerationRoute = require('./routes/salaryGenerationRoute');
+const shiftAllocationRoute = require("./routes/shiftAllocationRoute");
 const permissionRoute = require("./routes/permissionRoute");
 
 // Services
@@ -72,7 +74,9 @@ app.use('/api/religions', religionRoute);
 app.use('/api/shifts', shiftRoute);
 app.use('/api/users', userRoute);
 app.use('/api/auth', authRoute);
-app.use("/api/shiftAllocation", shiftAllocationRoutes);
+app.use('/api/salaryComponents',salaryComponentRoute)
+app.use('/api/salaryGenerations', salaryGenerationRoute);
+app.use("/api/shiftAllocation", shiftAllocationRoute);
 app.use('/api/permissions', permissionRoute);
 
 // ✅ Central model loading
@@ -85,7 +89,7 @@ const startServer = async () => {
     console.log("✅ DB Connected successfully");
 
     // Sync all models, including ResetToken
-    await seq.sync({ alter: false, logging: false }); // alter: true to create/update ResetToken table
+    await seq.sync({ force: false, logging: false }); // alter: true to create/update ResetToken table
     console.log("✅ Tables synced");
 
     app.listen(5000, () => {

@@ -1,5 +1,6 @@
 const { SalaryComponent, Company } = require('../models');
 const { Op } = require('sequelize');
+const formulaEvaluator = require('./formulaEvaluator');
 
 // @desc    Get all salary components for a specific company
 // @route   GET /api/salary-components?companyId=1&type=Earning&status=Active
@@ -25,7 +26,11 @@ exports.getSalaryComponentsByCompany = async (req, res) => {
 
         const salaryComponents = await SalaryComponent.findAll({
             where: whereClause,
-            include: [{ model: Company, attributes: ['name'] }],
+            include: [{ 
+                model: Company, 
+                as: 'company', 
+                attributes: ['companyName'] 
+            }],
             order: [['displayOrder', 'ASC'], ['name', 'ASC']]
         });
         
@@ -68,6 +73,7 @@ exports.createSalaryComponent = async (req, res) => {
         type, 
         calculationType, 
         percentage,
+        formula,
         affectsGrossSalary,
         affectsNetSalary,
         isTaxable,
@@ -90,6 +96,39 @@ exports.createSalaryComponent = async (req, res) => {
         });
     }
 
+    // Validate formula for Formula calculation type
+    if (calculationType === 'Formula' && !formula) {
+        return res.status(400).json({ 
+            message: 'Formula expression is required for Formula calculation type' 
+        });
+    }
+
+    // Validate and sanitize formula if provided
+    if (calculationType === 'Formula' && formula) {
+        try {
+            // Get all existing components for this company to set allowed variables
+            const existingComponents = await SalaryComponent.findAll({
+                where: { companyId },
+                attributes: ['code']
+            });
+            
+            // Set allowed salary component codes
+            formulaEvaluator.setAllowedComponents(existingComponents);
+            
+            // Validate the formula
+            const validation = formulaEvaluator.validateFormula(formula);
+            if (!validation.valid) {
+                return res.status(400).json({ 
+                    message: 'Invalid formula: ' + validation.error 
+                });
+            }
+        } catch (error) {
+            return res.status(400).json({ 
+                message: 'Formula validation error: ' + error.message 
+            });
+        }
+    }
+
     try {
         // Check if code already exists for this company
         const existingComponent = await SalaryComponent.findOne({
@@ -108,6 +147,7 @@ exports.createSalaryComponent = async (req, res) => {
             type,
             calculationType,
             percentage: calculationType === 'Percentage' ? percentage : null,
+            formula: calculationType === 'Formula' ? formula : null,
             affectsGrossSalary: affectsGrossSalary !== undefined ? affectsGrossSalary : true,
             affectsNetSalary: affectsNetSalary !== undefined ? affectsNetSalary : true,
             isTaxable: isTaxable !== undefined ? isTaxable : true,
@@ -135,13 +175,14 @@ exports.updateSalaryComponent = async (req, res) => {
         type, 
         calculationType, 
         percentage,
+        formula,
         affectsGrossSalary,
         affectsNetSalary,
         isTaxable,
         isStatutory,
         displayOrder,
-        status, 
-        companyId 
+        status
+        // companyId removed - should not be updatable
     } = req.body;
 
     try {
@@ -173,27 +214,77 @@ exports.updateSalaryComponent = async (req, res) => {
             }
         }
 
+        // Determine the effective calculationType (use new value if provided, otherwise keep existing)
+        const effectiveCalculationType = calculationType || salaryComponent.calculationType;
+
         // Validate percentage for Percentage calculation type
-        if (calculationType === 'Percentage' && !percentage && !salaryComponent.percentage) {
-            return res.status(400).json({ 
-                message: 'Percentage value is required for Percentage calculation type' 
-            });
+        if (effectiveCalculationType === 'Percentage') {
+            const effectivePercentage = percentage !== undefined ? percentage : salaryComponent.percentage;
+            if (!effectivePercentage) {
+                return res.status(400).json({ 
+                    message: 'Percentage value is required for Percentage calculation type' 
+                });
+            }
+        } 
+
+        // Validate formula for Formula calculation type
+        if (effectiveCalculationType === 'Formula') {
+            const effectiveFormula = formula !== undefined ? formula : salaryComponent.formula;
+            if (!effectiveFormula) {
+                return res.status(400).json({ 
+                    message: 'Formula expression is required for Formula calculation type' 
+                });
+            }
+            
+            // Validate the formula
+            try {
+                // Get all existing components for this company
+                const existingComponents = await SalaryComponent.findAll({
+                    where: { companyId: salaryComponent.companyId },
+                    attributes: ['code']
+                });
+                
+                // Set allowed salary component codes
+                formulaEvaluator.setAllowedComponents(existingComponents);
+                
+                // Validate the formula
+                const validation = formulaEvaluator.validateFormula(effectiveFormula);
+                if (!validation.valid) {
+                    return res.status(400).json({ 
+                        message: 'Invalid formula: ' + validation.error 
+                    });
+                }
+            } catch (error) {
+                return res.status(400).json({ 
+                    message: 'Formula validation error: ' + error.message 
+                });
+            }
         }
 
-        await salaryComponent.update({ 
-            name, 
-            code, 
-            type, 
-            calculationType,
-            percentage: calculationType === 'Percentage' ? percentage : null,
-            affectsGrossSalary,
-            affectsNetSalary,
-            isTaxable,
-            isStatutory,
-            displayOrder,
-            status, 
-            companyId 
-        });
+        // Prepare update data - only include fields that are provided
+        const updateData = {};
+        if (name !== undefined) updateData.name = name;
+        if (code !== undefined) updateData.code = code;
+        if (type !== undefined) updateData.type = type;
+        if (calculationType !== undefined) {
+            updateData.calculationType = calculationType;
+            // Set percentage/formula based on new calculationType
+            updateData.percentage = calculationType === 'Percentage' ? percentage : null;
+            updateData.formula = calculationType === 'Formula' ? formula : null;
+        } else {
+            // If calculationType not changed, update percentage/formula if provided
+            if (percentage !== undefined) updateData.percentage = percentage;
+            if (formula !== undefined) updateData.formula = formula;
+        }
+        if (affectsGrossSalary !== undefined) updateData.affectsGrossSalary = affectsGrossSalary;
+        if (affectsNetSalary !== undefined) updateData.affectsNetSalary = affectsNetSalary;
+        if (isTaxable !== undefined) updateData.isTaxable = isTaxable;
+        if (isStatutory !== undefined) updateData.isStatutory = isStatutory;
+        if (displayOrder !== undefined) updateData.displayOrder = displayOrder;
+        if (status !== undefined) updateData.status = status;
+        // companyId is intentionally NOT included - should never be updated
+
+        await salaryComponent.update(updateData);
         
         res.status(200).json(salaryComponent);
     } catch (error) {
@@ -225,6 +316,92 @@ exports.deleteSalaryComponent = async (req, res) => {
 
         await salaryComponent.destroy();
         res.status(200).json({ message: 'Salary component deleted successfully' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Server Error', error: error.message });
+    }
+};
+
+// @desc    Validate a formula expression
+// @route   POST /api/salary-components/validate-formula
+// @access  Private
+exports.validateFormula = async (req, res) => {
+    const { formula, companyId } = req.body;
+
+    if (!formula) {
+        return res.status(400).json({ message: 'Formula is required' });
+    }
+
+    if (!companyId) {
+        return res.status(400).json({ message: 'Company ID is required' });
+    }
+
+    try {
+        // Get all existing components for this company
+        const existingComponents = await SalaryComponent.findAll({
+            where: { companyId },
+            attributes: ['code', 'name']
+        });
+        
+        // Set allowed salary component codes
+        formulaEvaluator.setAllowedComponents(existingComponents);
+        
+        // Validate the formula
+        const validation = formulaEvaluator.validateFormula(formula);
+        
+        if (validation.valid) {
+            res.status(200).json({ 
+                valid: true, 
+                message: 'Formula is valid',
+                availableVariables: formulaEvaluator.getFormulaHelp()
+            });
+        } else {
+            res.status(400).json({ 
+                valid: false, 
+                error: validation.error 
+            });
+        }
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ 
+            message: 'Validation error', 
+            error: error.message 
+        });
+    }
+};
+
+// @desc    Get formula help (available variables and examples)
+// @route   GET /api/salary-components/formula-help?companyId=1
+// @access  Private
+exports.getFormulaHelp = async (req, res) => {
+    const { companyId } = req.query;
+
+    if (!companyId) {
+        return res.status(400).json({ message: 'Company ID is required' });
+    }
+
+    try {
+        // Get all existing components for this company
+        const existingComponents = await SalaryComponent.findAll({
+            where: { companyId, status: 'Active' },
+            attributes: ['code', 'name', 'type'],
+            order: [['name', 'ASC']]
+        });
+        
+        // Set allowed salary component codes
+        formulaEvaluator.setAllowedComponents(existingComponents);
+        
+        // Get formula help
+        const help = formulaEvaluator.getFormulaHelp();
+        
+        // Add component details
+        help.availableComponents = existingComponents.map(c => ({
+            code: c.code,
+            name: c.name,
+            type: c.type
+        }));
+        
+        res.status(200).json(help);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Server Error', error: error.message });

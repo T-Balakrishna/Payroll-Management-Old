@@ -2,7 +2,7 @@ const { DataTypes } = require('sequelize');
 const seq = require('../config/db');
 
 const Formula = seq.define('Formula', {
-    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    formulaId: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     name: { type: DataTypes.STRING, allowNull: false, comment: 'Formula name for identification' },
     description: { type: DataTypes.TEXT, allowNull: true, comment: 'Description of what this formula calculates' },
     formulaType: {
@@ -11,7 +11,7 @@ const Formula = seq.define('Formula', {
         defaultValue: 'Simple',
         comment: 'Type of formula structure',
     },
-    formulaExpression: {
+    formulaExpression: { 
         type: DataTypes.TEXT,
         allowNull: false,
         comment: 'The actual formula expression (e.g., BASIC + HRA * 0.5)',
@@ -21,7 +21,7 @@ const Formula = seq.define('Formula', {
     targetComponentId: {
         type: DataTypes.INTEGER,
         allowNull: true,
-        references: { model: 'salary_components', key: 'id' },
+        references: { model: 'salaryComponents', key: 'salaryComponentId' },
         onDelete: 'SET NULL',
     },
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
@@ -34,8 +34,8 @@ const Formula = seq.define('Formula', {
         references: { model: 'company', key: 'companyId' },
         onDelete: 'CASCADE',
     },
-    createdBy: { type: DataTypes.INTEGER, allowNull: true },
-    updatedBy: { type: DataTypes.INTEGER, allowNull: true },
+    createdBy: { type: DataTypes.STRING, allowNull: true },
+    updatedBy: { type: DataTypes.STRING, allowNull: true },
 }, {
     tableName: 'formulas',
     timestamps: true,
@@ -45,4 +45,4 @@ const Formula = seq.define('Formula', {
     ],
 });
 
-module.exports = Formula;
+module.exports = Formula; 

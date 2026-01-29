@@ -2,177 +2,183 @@
 const defineAssociations = (models) => {
   const { 
     Attendance, 
-    Company, 
-    Employee, 
     BiometricDevice, 
     Bus, 
     Caste, 
+    Company, 
     Department, 
     Designation, 
+    Employee, 
     EmployeeGrade, 
-    Shift, 
-    Religion, 
+    EmployeeSalaryMaster,
+    EmployeeSalaryComponent,
     EmployeeType, 
+    Formula,
     Holiday, 
     HolidayPlan, 
     Leave, 
-    LeaveType, 
     LeaveAllocation, 
-    Punch, 
-    User,
+    LeavePolicy, 
+    LeaveRequest, 
+    LeaveType, 
     Permission,
+    Punch, 
+    Religion, 
     ResetToken,
-    Formula,
-    LeavePolicy,
-    SalaryComponent
+    SalaryComponent,
+    SalaryGeneration,
+    SalaryGenerationDetail,
+    Shift,
+    // ShiftType,
+    User,
   } = models;
 
   /** ================= BELONGS TO (Many → One) ================= **/
 
   // Employee core associations
+  Employee.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
   Employee.belongsTo(Department, { foreignKey: 'departmentId', targetKey: 'departmentId', as: 'department' });
   Employee.belongsTo(Designation, { foreignKey: 'designationId', targetKey: 'designationId', as: 'designation' });
   Employee.belongsTo(EmployeeType, { foreignKey: 'employeeTypeId', targetKey: 'employeeTypeId', as: 'employeeType' });
   Employee.belongsTo(EmployeeGrade, { foreignKey: 'employeeGradeId', targetKey: 'employeeGradeId', as: 'grade' });
-  Employee.belongsTo(Shift, { foreignKey: 'shiftId', targetKey: 'shiftId', as: 'shift' });
-  Employee.belongsTo(Religion, { foreignKey: 'religionId', targetKey: 'religionId', as: 'religion' });
-  Employee.belongsTo(Caste, { foreignKey: 'casteId', targetKey: 'casteId', as: 'caste' });
-  Employee.belongsTo(Employee, { foreignKey: 'reportsTo', targetKey: 'employeeId', as: 'manager' });
+  // Employee.belongsTo(ShiftType, { foreignKey: 'shiftTypeId', targetKey: 'shiftTypeId', as: 'shiftType' });
   Employee.belongsTo(Bus, { foreignKey: 'busId', targetKey: 'busId', as: 'bus' });
-  Employee.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  Employee.belongsTo(Employee, { foreignKey: 'reportingManagerId', targetKey: 'employeeId', as: 'manager' });
 
   // Attendance
-  Attendance.belongsTo(Employee, { foreignKey: 'employeeNumber', targetKey: 'employeeNumber', as: 'employee' });
+  Attendance.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
   Attendance.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  // Attendance.belongsTo(ShiftType, { foreignKey: 'shiftTypeId', targetKey: 'shiftTypeId', as: 'shiftType' });
+  // Attendance.belongsTo(ShiftAssignment, { foreignKey: 'shiftAssignmentId', targetKey: 'shiftAssignmentId', as: 'shiftAssignment' });
+  Attendance.belongsTo(User, { foreignKey: 'approvedBy', targetKey: 'userId', as: 'approver' });
 
-  // Leave
-  Leave.belongsTo(Employee, { foreignKey: 'employeeNumber', targetKey: 'employeeNumber', as: 'employee' });
-  Leave.belongsTo(LeaveType, { foreignKey: 'leaveTypeId', targetKey: 'leaveTypeId', as: 'leaveType' });
-  Leave.belongsTo(Department, { foreignKey: 'departmentId', targetKey: 'departmentId', as: 'department' });
+  // BiometricDevice
+  BiometricDevice.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  BiometricDevice.belongsTo(User, { foreignKey: 'createdBy', targetKey: 'userNumber', as: 'creator' });
+  BiometricDevice.belongsTo(User, { foreignKey: 'updatedBy', targetKey: 'userNumber', as: 'updater' });
 
-  // Leave Allocation
-  LeaveAllocation.belongsTo(Employee, { foreignKey: 'employeeNumber', targetKey: 'employeeNumber', as: 'employee' });
-  LeaveAllocation.belongsTo(LeaveType, { foreignKey: 'leaveTypeId', targetKey: 'leaveTypeId', as: 'leaveType' });
-
-  // Punch
-  Punch.belongsTo(Employee, { 
-    foreignKey: 'biometricNumber', 
-    targetKey: 'biometricNumber', 
-    as: 'employee', 
-    onDelete: 'CASCADE', 
-    onUpdate: 'CASCADE' 
-  });
-
-  Punch.belongsTo(BiometricDevice, { 
-    foreignKey: 'deviceIp', 
-    targetKey: 'deviceIp', 
-    as: 'biometricDevice',
-    onDelete: 'SET NULL',
-    onUpdate: 'CASCADE'
-  });
-
-  Punch.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
-
-  // Holiday
-  Holiday.belongsTo(HolidayPlan, { 
-    foreignKey: 'holidayPlanId', 
-    targetKey: 'holidayPlanId', 
-    as: 'holidayPlan', 
-    onDelete: 'CASCADE' 
-  });
-  Holiday.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
-
-  // User
-  User.belongsTo(Department, { foreignKey: 'departmentId', targetKey: 'departmentId', as: 'department' });
-  User.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
-
-  // ResetToken
-  ResetToken.belongsTo(User, { foreignKey: 'userId', targetKey: 'userId', as: 'user', onDelete: 'CASCADE' });
-
-  // New models: Formula, SalaryComponent, LeavePolicy
-  Formula.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company', onDelete: 'CASCADE' });
-  Formula.belongsTo(SalaryComponent, { foreignKey: 'targetComponentId', targetKey: 'id', as: 'targetComponent', onDelete: 'SET NULL' });
-
-  SalaryComponent.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company', onDelete: 'CASCADE' });
-
-  LeavePolicy.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company', onDelete: 'CASCADE' });
-  // employmentTypeId references your employment_types table; map it to EmployeeType model if that model represents employment types
- LeavePolicy.belongsTo(EmployeeType, {
-  foreignKey: 'employmentTypeId',
-  as: 'employmentType',
-  onDelete: 'SET NULL'
-});
-
-
-  /** ================= HAS MANY (One → Many) ================= **/
+  // Bus
+  Bus.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  Bus.belongsTo(User, { foreignKey: 'createdBy', targetKey: 'userNumber', as: 'creator' });
+  Bus.belongsTo(User, { foreignKey: 'updatedBy', targetKey: 'userNumber', as: 'updater' });
 
   // Company
+  Company.belongsTo(User, { foreignKey: 'createdBy', targetKey: 'userNumber', as: 'creator' });
+  Company.belongsTo(User, { foreignKey: 'updatedBy', targetKey: 'userNumber', as: 'updater' });
+
+  // Department
+  Department.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  Department.belongsTo(User, { foreignKey: 'createdBy', targetKey: 'userNumber', as: 'creator' });
+  Department.belongsTo(User, { foreignKey: 'updatedBy', targetKey: 'userNumber', as: 'updater' });
+
+  // Designation
+  Designation.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  Designation.belongsTo(User, { foreignKey: 'createdBy', targetKey: 'userNumber', as: 'creator' });
+  Designation.belongsTo(User, { foreignKey: 'updatedBy', targetKey: 'userNumber', as: 'updater' });
+
+  // EmployeeSalaryMaster
+  // EmployeeSalaryMaster.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
+  // EmployeeSalaryMaster.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+
+  // Formula
+  Formula.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  Formula.belongsTo(SalaryComponent, { foreignKey: 'salaryComponentId', targetKey: 'salaryComponentId', as: 'salaryComponent' });
+
+  // Holiday
+  Holiday.belongsTo(HolidayPlan, { foreignKey: 'holidayPlanId', targetKey: 'holidayPlanId', as: 'holidayPlan' });
+  Holiday.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+
+  // LeaveAllocation
+  LeaveAllocation.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
+  LeaveAllocation.belongsTo(LeaveType, { foreignKey: 'leaveTypeId', targetKey: 'leaveTypeId', as: 'leaveType' });
+  LeaveAllocation.belongsTo(LeavePolicy, { foreignKey: 'leavePolicyId', targetKey: 'leavePolicyId', as: 'leavePolicy' });
+ 
+  // LeavePolicy
+  LeavePolicy.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  LeavePolicy.belongsTo(EmployeeType, { foreignKey: 'employmentTypeId', targetKey: 'employeeTypeId', as: 'employmentType' });
+
+  // LeaveRequest
+  // LeaveRequest.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
+  // LeaveRequest.belongsTo(LeaveType, { foreignKey: 'leaveTypeId', targetKey: 'leaveTypeId', as: 'leaveType' });
+  // LeaveRequest.belongsTo(LeaveAllocation, { foreignKey: 'leaveAllocationId', targetKey: 'leaveAllocationId', as: 'allocation' });
+  // LeaveRequest.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+
+  // Punch (BiometricPunch)
+  Punch.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
+  Punch.belongsTo(BiometricDevice, { foreignKey: 'biometricDeviceId', targetKey: 'deviceId', as: 'device' });
+  Punch.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+
+  // SalaryComponent
+  SalaryComponent.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+
+  // SalaryGeneration
+  SalaryGeneration.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
+  // SalaryGeneration.belongsTo(EmployeeSalaryMaster, { foreignKey: 'employeeSalaryMasterId', targetKey: 'employeeSalaryMasterId', as: 'salaryMaster' });
+  SalaryGeneration.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  SalaryGeneration.belongsTo(User, { foreignKey: 'generatedBy', targetKey: 'userId', as: 'generator' });
+  SalaryGeneration.belongsTo(User, { foreignKey: 'approvedBy', targetKey: 'userId', as: 'approver' });
+  SalaryGeneration.belongsTo(User, { foreignKey: 'paidBy', targetKey: 'userId', as: 'payer' });
+
+  // SalaryGenerationDetail
+  // SalaryGenerationDetail.belongsTo(SalaryGeneration, { foreignKey: 'salaryGenerationId', targetKey: 'salaryGenerationId', as: 'salaryGeneration' });
+  // SalaryGenerationDetail.belongsTo(SalaryComponent, { foreignKey: 'componentId', targetKey: 'salaryComponentId', as: 'component' });
+
+  // User
+  User.belongsTo(Company, { foreignKey: 'companyId', targetKey: 'companyId', as: 'company' });
+  User.belongsTo(Department, { foreignKey: 'departmentId', targetKey: 'departmentId', as: 'department' });
+  User.belongsTo(Employee, { foreignKey: 'employeeId', targetKey: 'employeeId', as: 'employee' });
+
+  // ResetToken
+  ResetToken.belongsTo(User, { foreignKey: 'userId', targetKey: 'userId', as: 'user' }); 
+
+  /** ================= HAS MANY (One → Many) ================= **/ 
+
   Company.hasMany(Employee, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'employees' });
   Company.hasMany(Department, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'departments' });
   Company.hasMany(Designation, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'designations' });
-  Company.hasMany(EmployeeGrade, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'employeeGrades' });
   Company.hasMany(EmployeeType, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'employeeTypes' });
-  Company.hasMany(Shift, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'shifts' });
+  Company.hasMany(EmployeeGrade, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'employeeGrades' });
   Company.hasMany(BiometricDevice, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'biometricDevices' });
+  Company.hasMany(Bus, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'buses' });
   Company.hasMany(Attendance, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'attendances' });
-  Company.hasMany(Holiday, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'holidays' });
   Company.hasMany(Punch, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'punches' });
-  Company.hasMany(User, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'users' });
-  Company.hasMany(Permission, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'permissions' });
-
-  // New company relations
   Company.hasMany(Formula, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'formulas' });
   Company.hasMany(SalaryComponent, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'salaryComponents' });
   Company.hasMany(LeavePolicy, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'leavePolicies' });
+  Company.hasMany(User, { foreignKey: 'companyId', sourceKey: 'companyId', as: 'users' });
 
-  // Department
   Department.hasMany(Employee, { foreignKey: 'departmentId', sourceKey: 'departmentId', as: 'employees' });
-  Department.hasMany(User, { foreignKey: 'departmentId', sourceKey: 'departmentId', as: 'users' });
-  Department.hasMany(Leave, { foreignKey: 'departmentId', sourceKey: 'departmentId', as: 'leaves' });
 
-  // Other Employee-scoped
   Designation.hasMany(Employee, { foreignKey: 'designationId', sourceKey: 'designationId', as: 'employees' });
+
   EmployeeType.hasMany(Employee, { foreignKey: 'employeeTypeId', sourceKey: 'employeeTypeId', as: 'employees' });
+
   EmployeeGrade.hasMany(Employee, { foreignKey: 'employeeGradeId', sourceKey: 'employeeGradeId', as: 'employees' });
-  Shift.hasMany(Employee, { foreignKey: 'shiftId', sourceKey: 'shiftId', as: 'employees' });
-  Religion.hasMany(Employee, { foreignKey: 'religionId', sourceKey: 'religionId', as: 'employees' });
-  Caste.hasMany(Employee, { foreignKey: 'casteId', sourceKey: 'casteId', as: 'employees' });
+
   Bus.hasMany(Employee, { foreignKey: 'busId', sourceKey: 'busId', as: 'employees' });
 
-  // Self-referential
-  Employee.hasMany(Employee, { foreignKey: 'reportsTo', sourceKey: 'employeeId', as: 'reportingEmployees' });
+  Employee.hasMany(Employee, { foreignKey: 'reportingManagerId', sourceKey: 'employeeId', as: 'subordinates' });
+  Employee.hasMany(Attendance, { foreignKey: 'employeeId', sourceKey: 'employeeId', as: 'attendances' });
+  Employee.hasMany(LeaveAllocation, { foreignKey: 'employeeId', sourceKey: 'employeeId', as: 'leaveAllocations' });
+  // Employee.hasMany(LeaveRequest, { foreignKey: 'employeeId', sourceKey: 'employeeId', as: 'leaveRequests' });
+  Employee.hasMany(Punch, { foreignKey: 'employeeId', sourceKey: 'employeeId', as: 'punches' });
+  Employee.hasMany(SalaryGeneration, { foreignKey: 'employeeId', sourceKey: 'employeeId', as: 'salaryGenerations' });
+  Employee.hasMany(Permission, { foreignKey: 'employeeId', sourceKey: 'employeeId', as: 'permissions' });
 
-  // Employee one-to-many
-  Employee.hasMany(Attendance, { foreignKey: 'employeeNumber', sourceKey: 'employeeNumber', as: 'attendances' });
-  Employee.hasMany(Leave, { foreignKey: 'employeeNumber', sourceKey: 'employeeNumber', as: 'leaves' });
-  Employee.hasMany(LeaveAllocation, { foreignKey: 'employeeNumber', sourceKey: 'employeeNumber', as: 'leaveAllocations' });
-  Employee.hasMany(Punch, { 
-    foreignKey: 'biometricNumber', 
-    sourceKey: 'biometricNumber', 
-    as: 'punches', 
-    onDelete: 'CASCADE', 
-    onUpdate: 'CASCADE' 
-  });
+  SalaryComponent.hasMany(Formula, { foreignKey: 'targetComponentId', sourceKey: 'salaryComponentId', as: 'formulas' });
+  // SalaryComponent.hasMany(EmployeeSalaryComponent, { foreignKey: 'componentId', sourceKey: 'salaryComponentId', as: 'employeeComponents' });
 
-  // LeaveType
-  LeaveType.hasMany(Leave, { foreignKey: 'leaveTypeId', sourceKey: 'leaveTypeId', as: 'leaves' });
-  LeaveType.hasMany(LeaveAllocation, { foreignKey: 'leaveTypeId', sourceKey: 'leaveTypeId', as: 'leaveAllocations' });
+  HolidayPlan.hasMany(Holiday, { foreignKey: 'holidayPlanId', sourceKey: 'holidayPlanId', as: 'holidays' });
 
-  // HolidayPlan
-  HolidayPlan.hasMany(Holiday, { foreignKey: 'holidayPlanId', sourceKey: 'holidayPlanId', as: 'holidays', onDelete: 'CASCADE' });
+  LeaveType.hasMany(LeaveAllocation, { foreignKey: 'leaveTypeId', sourceKey: 'leaveTypeId', as: 'allocations' });
+  // LeaveType.hasMany(LeaveRequest, { foreignKey: 'leaveTypeId', sourceKey: 'leaveTypeId', as: 'requests' });
 
-  // BiometricDevice
-  BiometricDevice.hasMany(Punch, { foreignKey: 'deviceIp', sourceKey: 'deviceIp', as: 'punches' });
+  // SalaryGeneration.hasMany(SalaryGenerationDetail, { foreignKey: 'salaryGenerationId', sourceKey: 'salaryGenerationId', as: 'details' });
 
-  // SalaryComponent → Formula
-  SalaryComponent.hasMany(Formula, { foreignKey: 'targetComponentId', sourceKey: 'id', as: 'formulas' });
+  /** ================= Many-to-Many (if any) ================= **/
+  // Add here if you have junction tables (e.g. Employee ↔ Permission, etc.)
 
-  // Permission
-  Permission.belongsTo(Employee, { foreignKey: 'employeeNumber', targetKey: 'employeeNumber', as: 'employee' });
-  Employee.hasMany(Permission, { foreignKey: 'employeeNumber', sourceKey: 'employeeNumber', as: 'permissions' });
-
-  // User one-to-many
-  User.hasMany(ResetToken, { foreignKey: 'userId', sourceKey: 'userId', as: 'resetTokens', onDelete: 'CASCADE' });
+  console.log('All associations have been successfully defined');
 };
 
 module.exports = defineAssociations;

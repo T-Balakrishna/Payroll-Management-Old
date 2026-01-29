@@ -2,7 +2,7 @@ const { DataTypes } = require('sequelize');
 const seq = require('../config/db');
 
 const LeavePolicy = seq.define('LeavePolicy', {
-    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    leavePolicyId: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     name: { type: DataTypes.STRING, allowNull: false },
     leaveType: {
         type: DataTypes.ENUM(

@@ -56,6 +56,7 @@ import BulkUploadModal from './BulkUploadModal.jsx';
 import FormulaBuilder from './FormulaBuilder.jsx';
 import LeavePolicyManagement from './LeavePolicyManagement.jsx';
 import SalaryComponentManagement from './SalaryComponentManagement.jsx';
+import SalaryGenerationManagement from './SalaryGenerationManagement.jsx';
 
 
 // Icons
@@ -412,6 +413,7 @@ const AdminDashboard = () => {
       { id: 'leavepolicymanagement', label: t('leavePolicyManagement'), icon: Settings, color: 'text-blue-600' },
       { id: 'formulabuilder', label: t('formulaBuilder'), icon: Settings, color: 'text-blue-600' },
       { id: 'salarycomponentmanagement', label: t('salaryComponent'), icon: Settings, color: 'text-red-600' },
+      { id: 'salarygenerationmanagement', label: t('salaryGeneration'), icon: Settings, color: 'text-red-600' },
     ];
 
     // Super Admin sees Company Master
@@ -465,6 +467,7 @@ const AdminDashboard = () => {
     formulabuilder: t('formulaBuilder'),
     leavepolicymanagement: t('LeavePolicyManagement'),
     salarycomponentmanagement: t('salaryComponentManagement'),    
+    salarygenerationmanagement: t('salaryGenerationManagement'),    
   };
 
   const renderDashboard = () => {
@@ -822,6 +825,7 @@ const AdminDashboard = () => {
       case "formulabuilder": return <FormulaBuilder {...commonProps} />;
       case "leavepolicymanagement": return <LeavePolicyManagement {...commonProps} />;
       case "salarycomponentmanagement": return <SalaryComponentManagement {...commonProps} />;
+      case "salarygenerationmanagement": return <SalaryGenerationManagement {...commonProps} />;
       
       default: return renderDashboard();
     }
